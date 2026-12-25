@@ -1,94 +1,46 @@
-# Team-PSID
+# Designing a crisis questionnaire for the Panel Study of Income Dynamics
 
-PSID crisis-module optimization workflow for the maintained final client package.
+A household facing a shutdown and one displaced by a natural disaster have some experiences in common. Asking both households the same long list of questions would waste interview time. Team PSID built a way to identify a short common core, preserve event-specific questions and make every selection traceable.
 
-The repository root is intentionally limited to the live rebuild code, the current validation notebook, the README, and the structured output folders. Legacy demos, presentation decks, old Office exports, superseded ranked datasets, alias outputs, and temporary files belong in `archive/`.
+[Read the project report](deliverables/Client_3_Final_Report.pdf) · [Walk through the questionnaire](deliverables/Client_2_Deployable_Questionnaire.pdf) · [Inspect the technical codebook](deliverables/Client_1_Technical_Codebook.pdf)
 
-## Current Outputs
+## What fits in 30 minutes?
 
-### Final client deliverables
+| Stage | Questions | Estimated minutes | Decision |
+| --- | ---: | ---: | --- |
+| Historical question bank | 52 | 68.60 | Score questions from five sources on a common scale. |
+| Scored shortlist | 28 | 29.98 | Keep the common core and add questions that fit the remaining budget. |
+| Questionnaire | 26 | 28.82 | Retain two demographic items in the audit trail and omit them from the interview. |
 
-- [deliverables/Master_Questionnaire.xlsx](deliverables/Master_Questionnaire.xlsx)
-- [deliverables/Deployable_Questionnaire.pdf](deliverables/Deployable_Questionnaire.pdf)
-- [deliverables/Codebook.pdf](deliverables/Codebook.pdf)
-- [deliverables/Final_Report.pdf](deliverables/Final_Report.pdf)
+The model budgets seven seconds per word. These are estimates of the full written content. Each respondent receives the three common questions and one relevant crisis block. For example, the [routing guide](docs/client%202.md) budgets 1.40 minutes for the common questions and 4.20 for financial disruption. A household on that route would see seven questions taking an estimated **5.60 minutes**.
 
-### Client markdowns
-
-- [docs/client 1.md](docs/client%201.md): technical codebook
-- [docs/client 2.md](docs/client%202.md): deployable questionnaire
-- [docs/client 3.md](docs/client%203.md): stakeholder final report
-
-### Supporting reference
-
-- [docs/reference/PSID Data Modeling Report Prompt Generation.md](docs/reference/PSID%20Data%20Modeling%20Report%20Prompt%20Generation.md): analytical note used during refinement
-
-### Live scored assets
-
-- [data/PSID_Ranked_Questions_Katrina_Integrated.csv](data/PSID_Ranked_Questions_Katrina_Integrated.csv)
-- [data/PSID_Ranked_Questions_Final.csv](data/PSID_Ranked_Questions_Final.csv)
-- [data/psid_artifact_summary.json](data/psid_artifact_summary.json)
-- [data/psid_dashboard_data.js](data/psid_dashboard_data.js)
-
-### Live figures
-
-- [figures/fig_top_ranked_questions.png](figures/fig_top_ranked_questions.png)
-- [figures/fig_toggle_comparison.png](figures/fig_toggle_comparison.png)
-- [figures/fig_utility_vs_burden.png](figures/fig_utility_vs_burden.png)
-- [figures/fig_construct_heatmap.png](figures/fig_construct_heatmap.png)
-- [figures/fig_time_budget.png](figures/fig_time_budget.png)
-
-## Root Files That Drive The Package
-
-- [generate_psid_artifacts.py](generate_psid_artifacts.py): rebuilds the scored dataset, summary payload, dashboard data bundle, and figures
-- [generate_client_documents.py](generate_client_documents.py): builds the spreadsheet and final PDFs
-- [PSID_NLP_Crisis_Module_Structure.py](PSID_NLP_Crisis_Module_Structure.py): shared scoring and selection helpers
-- [PSID_NLP_Crisis_Module_Final.ipynb](PSID_NLP_Crisis_Module_Final.ipynb): validation notebook for the current binary-model workflow
-
-## Validated Metrics
-
-| Metric | Value |
-| --- | ---: |
-| Total ranked questions | 52 |
-| Selected scored questions | 28 |
-| Deployable questions | 26 |
-| Selected scored minutes | 29.98 |
-| Full corpus minutes | 68.60 |
-| Average Ri | 2.201 |
-| Maximum Ri | 5.667 |
-| Average Pi | 2.561 |
-| Maximum Pi | 7.860 |
-| Generic rows | 3 |
-| Specific rows | 49 |
-
-## Repository Layout
-
-```text
-Team-PSID/
-├── data/               live ranked CSVs and summary payloads
-├── deliverables/       final spreadsheet and PDFs
-├── docs/               client markdown deliverables and supporting notes
-├── figures/            current analytical PNGs
-├── archive/            legacy demos, presentations, aliases, superseded notes
-├── generate_psid_artifacts.py
-├── generate_client_documents.py
-├── PSID_NLP_Crisis_Module_Structure.py
-└── PSID_NLP_Crisis_Module_Final.ipynb
+```mermaid
+flowchart TD
+    A["52 historical items"] --> B["Tag concepts and estimate response burden"]
+    B --> C["Rank by utility per unit of burden"]
+    C --> D["Select 28 items under the time cap"]
+    D --> E["Set aside two demographic items"]
+    E --> F["Ask three common questions"]
+    F --> G["Public health event · 5 items"]
+    F --> H["Financial disruption · 4 items"]
+    F --> I["Disaster or displacement · 14 items"]
 ```
 
-## Refresh Workflow
+## Why the scoring scale matters
 
-From the repository root:
+The [scoring functions](PSID_NLP_Crisis_Module_Structure.py) assign utility from weighted keywords and estimate burden from length and complexity. Dividing utility by burden gives the baseline score `Ri`. Applied directly, a cutoff of 0.70 would label **all 52 items** generic. Rescaling the scores to the range from zero to one before applying the same cutoff leaves **three**.
 
-```bash
-/usr/bin/python3 generate_psid_artifacts.py
-/usr/bin/python3 generate_client_documents.py
-```
+The selector takes the generic questions first, then visits remaining items in descending `Ri` order and adds each one that fits. A second score, `Pi`, uses TF-IDF and cosine similarity to flag overlap and rewards coverage of distinct concepts. It helps reviewers inspect the choices after selection.
 
-That refresh path updates the live files under `data/`, `figures/`, and `deliverables/`.
+![Question utility versus burden, showing selected items, their categories and relative efficiency](figures/fig_utility_vs_burden.png)
 
-## Archive Policy
+## Trace a decision or rebuild the reports
 
-- Keep only current package inputs, generators, notebook validation, figures, and client deliverables outside `archive/`.
-- Move demos, superseded notebooks, deck files, old Office exports, aliases, and temporary files into `archive/`.
-- Do not add new root-level outputs unless they are part of the maintained final package.
+- **Trace a question.** Start with the [integrated source bank](data/PSID_Ranked_Questions_Katrina_Integrated.csv), then look up the original text, scores, selection flag and suggested wording in the [ranked CSV](data/PSID_Ranked_Questions_Final.csv). The [summary](data/psid_artifact_summary.json) records totals by source and category.
+- **Check the calculations.** The [validation notebook](PSID_NLP_Crisis_Module_Final.ipynb) compares the rebuild against expected counts, timings and score summaries. Its later cells regenerate files. Run those in a working copy.
+- **Refresh the analysis.** From the root, run `python3 generate_psid_artifacts.py` with pandas, NumPy, scikit-learn, Matplotlib and seaborn. This writes the ranked CSV, summary, dashboard data and figures.
+- **Build the documents.** [The LaTeX build script](docs/latex/build_client_reports.sh) compiles the three client PDFs under `deliverables/` using `zsh` and `latexmk`. The separate [Python document generator](generate_client_documents.py) uses Pillow and openpyxl for the [internal workbook and reports](archive/internal-deliverables/).
+
+For the reasoning behind each decision, compare the [codebook](docs/client%201.md), [routing guide](docs/client%202.md) and [stakeholder report](docs/client%203.md). Interview timing and routing still need field testing.
+
+Keep the current inputs, generators and client package in their existing folders. Place old notebooks, datasets, presentations and prototypes in the [archive](archive/). Reserve the root for the maintained workflow.
